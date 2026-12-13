@@ -23,22 +23,17 @@ Running costs: Craig and Groq's free tier cost nothing. Claude is the only paid 
 
 Plan for an hour or so. You only do this once.
 
-### 1. Put the two repos on GitHub
+### 1. Get the two repos onto your laptop
 
-Install [Git for Windows](https://git-scm.com/download/win) if you don't have it. Unzip the two folders to `C:\Users\Spoonie\session-scribe` and `C:\Users\Spoonie\session-scribe-data`. Keep them out of Dropbox: the script works with big audio files and its own Python install, and Dropbox would try to sync all of it.
-
-Create two empty repos on GitHub (no README): `session-scribe` as **public** and `session-scribe-data` as **private**. Then, in PowerShell:
+Both repos are on GitHub already: `session-scribe` (public) and `session-scribe-data` (private). Install [Git for Windows](https://git-scm.com/download/win) if you don't have it, then clone both into your user folder, outside Dropbox (the script handles big audio files and its own Python install, and Dropbox would try to sync all of it):
 
 ```powershell
-cd C:\Users\Spoonie\session-scribe-data
-git init -b main
-git add -A
-git commit -m "Import synopses"
-git remote add origin https://github.com/sleepyspoonie/session-scribe-data.git
-git push -u origin main
+cd C:\Users\Spoonie
+git clone https://github.com/sleepyspoonie/session-scribe.git
+git clone https://github.com/sleepyspoonie/session-scribe-data.git
 ```
 
-Do the same in `C:\Users\Spoonie\session-scribe` with its own repo URL. The first push opens a browser window to sign in to GitHub. The script uses this same sign-in later to save its work.
+The second clone opens a browser window to sign in to GitHub. The script uses that same sign-in later to save its work and upload audio.
 
 ### 2. Turn on the web page
 
