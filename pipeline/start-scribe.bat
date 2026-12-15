@@ -1,4 +1,5 @@
 @echo off
+title Session Scribe
 rem Starts Session Scribe. The first run sets up its own Python environment.
 cd /d "%~dp0"
 if not exist .venv (

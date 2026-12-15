@@ -142,17 +142,15 @@ Eversong 2 and Out of the Abyss share voice channels and players, so the script 
 
 Each session's page says which campaign it was filed under and why. If it's wrong, pick **Move to…** there, and Claude rewrites the draft for the right campaign.
 
-### 7. Start the script
+### 7. Make the Session Scribe shortcut
 
-```powershell
-cd C:\Users\2shay\session-scribe\pipeline
-copy .env.example .env
-notepad .env
-```
+In `C:\Users\2shay\session-scribe\pipeline`, double-click **`make-shortcuts.bat`**. It puts a **Session Scribe** shortcut, with the app icon, on your desktop, in the Start menu and in your startup folder.
 
-The keys live in the data repo's secrets (Step 3), so there's nothing to fill in here unless your folders differ from the layout above. Then double-click **`start-scribe.bat`**. The first run sets up its Python environment, clones the data repo, and starts watching. Leave the window open.
+Clicking it starts whatever isn't already running, in order: Docker Desktop (it waits for the engine), Craig, then the script. Anything already running is left alone, so it's safe to click any time something seems off. At login the same launcher runs minimized and closes itself when everything is up.
 
-So it starts on its own: press Win+R, type `shell:startup`, and put a shortcut to `start-scribe.bat` in that folder. In the shortcut's properties, set Run to "Minimized".
+The first time the script starts, it sets up its own Python environment and clones the data repo, which takes a few minutes. It runs in a minimized **Session Scribe** window on the taskbar. Leave that window open: closing it stops the script.
+
+The script's settings are in `pipeline\.env`, which the launcher makes from `.env.example` if it doesn't exist. The keys live in the data repo's secrets (Step 3), so you only need to edit it if your folders differ from the layout above. Only one copy of the script runs at a time; a second one exits right away.
 
 Last laptop settings:
 
