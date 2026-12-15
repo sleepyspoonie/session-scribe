@@ -28,7 +28,7 @@ Plan for an hour or so. You only do this once.
 Both repos are on GitHub already: `session-scribe` (public) and `session-scribe-data` (private). Install [Git for Windows](https://git-scm.com/download/win) if you don't have it, then clone both into your user folder, outside Dropbox (the script handles big audio files and its own Python install, and Dropbox would try to sync all of it):
 
 ```powershell
-cd C:\Users\Spoonie
+cd C:\Users\2shay
 git clone https://github.com/sleepyspoonie/session-scribe.git
 git clone https://github.com/sleepyspoonie/session-scribe-data.git
 ```
@@ -91,8 +91,8 @@ https://discord.com/oauth2/authorize?client_id=YOUR_APP_ID&permissions=68159488&
 Then get Craig:
 
 ```powershell
-git clone https://github.com/CraigChat/craig.git C:\Users\Spoonie\craig
-cd C:\Users\Spoonie\craig
+git clone https://github.com/CraigChat/craig.git C:\Users\2shay\craig
+cd C:\Users\2shay\craig
 copy docker.env.example docker.env
 notepad docker.env
 ```
@@ -117,7 +117,7 @@ docker compose up -d
 Craig's containers restart by themselves whenever Docker starts. When Discord changes something and Craig breaks, update it with:
 
 ```powershell
-cd C:\Users\Spoonie\craig
+cd C:\Users\2shay\craig
 git pull
 docker compose pull
 docker compose up -d
@@ -145,7 +145,7 @@ Each session's page says which campaign it was filed under and why. If it's wron
 ### 7. Start the script
 
 ```powershell
-cd C:\Users\Spoonie\session-scribe\pipeline
+cd C:\Users\2shay\session-scribe\pipeline
 copy .env.example .env
 notepad .env
 ```
