@@ -131,7 +131,7 @@ In your Discord server, run Craig's command:
 /autorecord on channel:#your-voice-channel triggers:@you
 ```
 
-Craig now joins whenever you join that channel and stops when you leave. Give it your DM role instead of `@you` if someone else sometimes runs the session. Add `post-channel:#somewhere` if you want its "recording started" message somewhere specific. Do this for each voice channel you play in.
+Craig now joins whenever you join that channel and stops when you leave. Give it your DM role instead of `@you` if someone else sometimes runs the session. Leave out `post-channel`, so Craig posts nothing in your channels: it just DMs whoever triggered it a download link, which you can ignore. Do this for each voice channel you play in.
 
 Eversong 2 and Out of the Abyss share voice channels and players, so the script works out which campaign a recording belongs to, in this order:
 
