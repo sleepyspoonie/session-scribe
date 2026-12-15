@@ -2,9 +2,11 @@
 # the notification area (the tray, by the clock). launch.ps1 starts this hidden; you don't need
 # to run it yourself.
 #
-# Right-click the icon for: Show log, Open web page, Restart script, Quit.
+# Right-click the icon for: Show log, Open web page, Update, Restart script, Quit.
 # Double-click it to show the log. If the script stops on its own, the icon says so and
 # restarts it a minute later.
+
+param([switch]$Updated)
 
 $ErrorActionPreference = 'Continue'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -14,7 +16,15 @@ Add-Type -AssemblyName System.Drawing
 
 # Only one tray icon at a time.
 $created = $false
-$mutex = New-Object System.Threading.Mutex($true, 'Local\SessionScribeTray', [ref]$created)
+$script:mutexReleased = $false
+$script:mutex = $null
+# Right after an update the old icon may still be closing; give it a few seconds.
+for ($i = 0; $i -lt 10; $i++) {
+    $script:mutex = New-Object System.Threading.Mutex($true, 'Local\SessionScribeTray', [ref]$created)
+    if ($created -or -not $Updated) { break }
+    $script:mutex.Dispose()
+    Start-Sleep -Seconds 1
+}
 if (-not $created) { exit 0 }
 
 # ---- settings (same .env the launcher reads) ----
@@ -88,6 +98,32 @@ $menu.Items.Add('Open web page', $null, {
     Start-Process $url
 }) | Out-Null
 
+$menu.Items.Add('Update', $null, {
+    # Download the latest Session Scribe from GitHub. If anything changed, restart the tray icon
+    # and the script so the new version is the one running.
+    $repoRoot = Split-Path -Parent $here
+    $out = (& git -C $repoRoot pull --ff-only 2>&1 | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0) {
+        [System.Windows.Forms.MessageBox]::Show("Couldn't download the update:`n`n$out", 'Session Scribe') | Out-Null
+        return
+    }
+    if ($out -match 'Already up to date') {
+        $tray.ShowBalloonTip(4000, 'Session Scribe', 'Already up to date.', 'Info')
+        return
+    }
+    $tray.Text = 'Session Scribe: updating'
+    & $python -m pip install --quiet -r (Join-Path $here 'requirements.txt') *> $null
+    $script:quitting = $true
+    Stop-Scribe
+    $tray.Visible = $false
+    $script:mutex.ReleaseMutex()
+    $script:mutex.Dispose()
+    $script:mutexReleased = $true
+    Start-Process $psExe -WindowStyle Hidden -WorkingDirectory $here -ArgumentList '-NoProfile', '-STA',
+        '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$(Join-Path $here 'tray.ps1')`"", '-Updated'
+    [System.Windows.Forms.Application]::Exit()
+}) | Out-Null
+
 $menu.Items.Add('Restart script', $null, {
     Stop-Scribe
     $script:restarts = 0
@@ -142,8 +178,9 @@ $timer.add_Tick({
 
 Start-Scribe
 $timer.Start()
+if ($Updated) { $tray.ShowBalloonTip(4000, 'Session Scribe', 'Updated to the latest version and restarted.', 'Info') }
 [System.Windows.Forms.Application]::Run()
 
 $timer.Stop()
 $tray.Dispose()
-$mutex.ReleaseMutex()
+if (-not $script:mutexReleased) { $script:mutex.ReleaseMutex() }

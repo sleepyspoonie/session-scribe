@@ -152,6 +152,7 @@ The first time the script starts, it sets up its own Python environment and clon
 
 - **Show log**: a live view of what the script is doing. Double-clicking the icon does the same. Closing the log window doesn't stop anything.
 - **Open web page**.
+- **Update**: downloads the latest Session Scribe and restarts it, if there's anything new.
 - **Restart script**.
 - **Quit Session Scribe**: stops the script until you click the shortcut again.
 
