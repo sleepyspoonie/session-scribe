@@ -310,7 +310,7 @@ class DataRepo:
                 status['title'] = f'Session {number}'
             status.update(id=new_sid, campaign=target, number=number, moveTo=None, campaignLocked=lock,
                           campaignReason=reason, book=self.campaign(target).get('currentBook'))
-            if status.get('stage') in ('review', 'redraft', 'drafting', 'error') and (dst / 'segments.json').exists():
+            if status.get('stage') in ('review', 'redraft', 'drafting', 'error') and ((dst / 'segments.json').exists() or (dst / 'outline.md').exists()):
                 status.update(stage='drafting', error=None, attempts=0, retryAfter=None, retry=False)
             elif status.get('stage') == 'error':
                 status.update(retry=True)

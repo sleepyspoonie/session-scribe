@@ -179,6 +179,7 @@ Recordings under 30 minutes are ignored, so a quick voice chat doesn't become a 
 ## The web page
 
 - **Sessions**: what needs you, what's in progress, and every past session, searchable.
+- **Add a session** (on the Sessions page): for a session nobody recorded. Type or paste what happened, then either **Post as session** to save it exactly as written, or **Write synopsis from outline** to have Claude turn your bullet points into a synopsis in the house style. That draft goes to review like any other, usually within a few minutes.
 - **Cast**: Discord username → player → character, and who's the DM.
 - **Glossary**: names Claude should spell right. It started with the ~220 names in your old synopses. Adding a short note ("Aracelli's father") helps Claude keep people straight.
 - **+ New campaign…** (in the campaign menu): set up a one-shot or new campaign.

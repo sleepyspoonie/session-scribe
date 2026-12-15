@@ -86,7 +86,7 @@ input[type=search] { margin-bottom: .4rem; }
 .panel { background: var(--slab); border-radius: var(--r); padding: 1.2rem 1.3rem; margin: 0 0 1rem; }
 label { display: block; font-weight: 700; font-size: .92rem; margin: 1rem 0 .3rem; }
 .hint { font-weight: 400; color: var(--ink-soft); font-size: .88rem; margin: .1rem 0 .4rem; max-width: 70ch; }
-input[type=text], input[type=password], input[type=number], input[type=search], textarea, select.field {
+input[type=text], input[type=password], input[type=number], input[type=search], input[type=date], textarea, select.field {
   width: 100%; font: 400 1rem var(--display); color: var(--ink); background: var(--night); border: 1px solid var(--rule); border-radius: 8px; padding: .55rem .7rem; }
 textarea { min-height: 8rem; resize: vertical; line-height: 1.55; }
 textarea.big { min-height: 60vh; font: 400 1.05rem/1.7 var(--book); padding: 1rem 1.2rem; }
@@ -114,6 +114,13 @@ td input[type=text]:focus, td select:focus { border-color: var(--gold); backgrou
 td select option { background: var(--deck); }
 td.num { color: var(--ink-soft); font-size: .88rem; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 tr.new-user td { background: rgba(242, 184, 75, .12); }
+
+/* add a session */
+.page-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin: 0 0 1.6rem; }
+.page-top p { margin: 0; }
+.field-row { display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-end; }
+.field-row .grow { flex: 1; min-width: 12rem; }
+input.narrow { width: 11rem; }
 
 /* one session */
 .back { margin: 0 0 1rem; }

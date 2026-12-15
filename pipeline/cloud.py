@@ -95,7 +95,7 @@ class Cloud:
             if stage == 'transcribing':
                 return self.transcribe(slug, st)
             if stage == 'drafting':
-                if not st.get('campaignLocked'):
+                if not st.get('campaignLocked') and st.get('source') != 'outline':
                     segments = self.repo.read_json(f'{self.repo.session_dir(slug, sid)}/segments.json', [])
                     if shared.decide_by_names(self.repo, slug, sid, segments, self.move):
                         return True

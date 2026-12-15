@@ -82,6 +82,8 @@ def decide_by_names(repo: DataRepo, slug: str, sid: str, segments: list[dict],
 def draft(repo: DataRepo, writer: Writer, slug: str, st: dict, redraft: bool = False) -> None:
     sid = st['id']
     sdir = repo.session_dir(slug, sid)
+    if st.get('source') == 'outline':
+        return draft_from_outline(repo, writer, slug, st, redraft)
     segments = repo.read_json(f'{sdir}/segments.json', [])
     if not segments:
         raise RuntimeError('No transcript found for this session')
@@ -107,3 +109,25 @@ def draft(repo: DataRepo, writer: Writer, slug: str, st: dict, redraft: bool = F
                         'feedback': None, 'draftedAt': now_iso(), 'words': len(synopsis.split())},
                        files=files)
     log.info('%s/%s: draft ready (%d words)', slug, sid, len(synopsis.split()))
+
+
+def draft_from_outline(repo: DataRepo, writer: Writer, slug: str, st: dict, redraft: bool = False) -> None:
+    """A session entered by hand on the web page as an outline, with no recording."""
+    sid = st['id']
+    sdir = repo.session_dir(slug, sid)
+    outline = repo.read_text(f'{sdir}/outline.md')
+    if not outline.strip():
+        raise RuntimeError('The outline for this session is empty')
+    feedback = st.get('feedback') if redraft else None
+    previous = repo.read_text(f'{sdir}/synopsis.md') if redraft else None
+    synopsis = writer.write_from_outline(repo, slug, st['number'], outline, feedback=feedback, draft=previous)
+    files = {'synopsis.md': synopsis}
+    if redraft and previous:
+        versions = repo.read_json(f'{sdir}/drafts.json', [])
+        versions.append({'at': now_iso(), 'feedback': feedback, 'text': previous})
+        files['drafts.json'] = json.dumps(versions, indent=1, ensure_ascii=False)
+    repo.update_status(slug, sid, f'{slug}: {sid} draft ready for review',
+                       {'stage': 'review', 'attempts': 0, 'error': None, 'retryAfter': None,
+                        'feedback': None, 'draftedAt': now_iso(), 'words': len(synopsis.split())},
+                       files=files)
+    log.info('%s/%s: draft from outline ready (%d words)', slug, sid, len(synopsis.split()))

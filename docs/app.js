@@ -256,10 +256,16 @@
     };
     search.oninput = drawArchive; drawArchive();
 
+    const camp = state.campaigns.find((c) => c.slug === slug);
+    const top = h('div', { class: 'page-top' },
+      h('p', { class: 'muted' }, 'Missed a recording, or writing one up yourself?'),
+      h('button', { onclick: () => { location.hash = '#/add'; } }, 'Add a session'));
+
     mount(
+      top,
       needs.length ? h('div', { class: 'group' }, h('div', { class: 'group-h' }, h('h2', {}, 'Needs you')), h('div', { class: 'list' }, needs.map(row))) : null,
       working.length ? h('div', { class: 'group' }, h('div', { class: 'group-h' }, h('h2', {}, 'In progress')), h('div', { class: 'list' }, working.map(row))) : null,
-      !needs.length && !working.length ? h('p', { class: 'muted' }, state.campaigns.find((c) => c.slug === slug)?.active === false
+      !needs.length && !working.length ? h('p', { class: 'muted' }, camp?.active === false
         ? 'This campaign is finished, so new recordings won\'t be filed here.'
         : 'Nothing waiting on you. New sessions show up here once Craig finishes recording.') : null,
       h('div', { class: 'group-h' }, h('h2', {}, 'The chronicle'), h('span', { class: 'muted small' }, `${done.length} sessions`)),
@@ -331,7 +337,7 @@
           transcribing: st.processor === 'github'
             ? 'GitHub is turning the audio into text. On Groq\'s free tier this takes a few hours, working in hourly bursts. Your laptop can be off.'
             : 'Turning the audio into text. On the free tier this can take a few hours.',
-          drafting: 'Claude is writing the synopsis.',
+          drafting: st.source === 'outline' ? 'Claude is writing the synopsis from your outline. It usually shows up here within a few minutes.' : 'Claude is writing the synopsis.',
           redraft: 'Claude is redrafting with your changes.',
         }[st.stage];
         kids.push(h('div', { class: 'callout' }, text,
@@ -339,7 +345,7 @@
           pct !== null && st.stage === 'transcribing' ? h('div', {}, h('div', { class: 'progress' }, h('span', { style: `width:${pct}%` })), h('div', { class: 'small muted' }, `${p.done} of ${p.total} pieces`)) : null,
           h('div', { class: 'btns' }, h('button', { onclick: reload }, 'Refresh'))));
       } else if (st.stage === 'approved' && st.approvedAt) {
-        kids.push(h('p', { class: 'muted small' }, `Approved ${fmtWhen(st.approvedAt)}${st.approvedBy ? ' by ' + st.approvedBy : ''}.`));
+        kids.push(h('p', { class: 'muted small' }, `${st.source === 'manual' ? 'Added by hand' : 'Approved'} ${fmtWhen(st.approvedAt)}${st.approvedBy ? ' by ' + st.approvedBy : ''}.`));
       }
       callout.replaceChildren(...kids);
     };
@@ -347,12 +353,14 @@
     // tabs
     const body = h('div');
     const tabs = h('div', { class: 'tabs', role: 'tablist' });
-    const tabDefs = [
-      ['Synopsis', drawSynopsis],
-      ['Notes', async () => { const n = await lazy('notes.md'); body.replaceChildren(n ? h('div', { class: 'panel', html: md(n) }) : h('p', { class: 'muted' }, 'No notes for this session.')); }],
-      ['Transcript', drawTranscript],
-      ['Details', drawDetails],
-    ];
+    const tabDefs = [['Synopsis', drawSynopsis]];
+    if (st.source === 'outline') {
+      tabDefs.push(['Outline', async () => { const o = await lazy('outline.md'); body.replaceChildren(o ? h('div', { class: 'panel', html: md(o) }) : h('p', { class: 'muted' }, 'No outline for this session.')); }]);
+    } else if (st.source !== 'manual') {
+      tabDefs.push(['Notes', async () => { const n = await lazy('notes.md'); body.replaceChildren(n ? h('div', { class: 'panel', html: md(n) }) : h('p', { class: 'muted' }, 'No notes for this session.')); }],
+        ['Transcript', drawTranscript]);
+    }
+    tabDefs.push(['Details', drawDetails]);
     function pick(i) {
       [...tabs.children].forEach((b, j) => b.classList.toggle('on', i === j));
       tabDefs[i][1]().catch(fail);
@@ -696,6 +704,76 @@
     name.focus();
   }
 
+  async function viewAddSession() {
+    const slug = state.campaign;
+    const campName = state.campaigns.find((c) => c.slug === slug)?.name || slug;
+    const [{ data: index }, { data: camp }] = await Promise.all([
+      getJson(cpath(slug, 'index.json'), []), getJson(cpath(slug, 'campaign.json'), {})]);
+    const next = Math.max(0, ...index.map((e) => e.number || 0)) + 1;
+    const number = h('input', { type: 'number', min: '1', step: '1', value: String(next), class: 'narrow' });
+    const date = h('input', { type: 'date', value: new Date().toLocaleDateString('en-CA'), class: 'narrow' });
+    const title = h('input', { type: 'text', placeholder: `Session ${next}` });
+    number.oninput = () => { title.placeholder = `Session ${number.value || next}`; };
+    const text = h('textarea', { class: 'big', placeholder: 'Paste a finished synopsis, or jot down what happened as bullet points:\n\n- The gang reaches the foundry\n- Rachel\'s crew sets off flashbangs\n- Felix blows up the powder kegs' });
+
+    const save = (mode) => async () => {
+      const n = Number(number.value);
+      if (!Number.isInteger(n) || n < 1) throw new Error('Give it a session number.');
+      const body = text.value.trim();
+      if (!body) throw new Error(mode === 'post' ? 'Write or paste the synopsis first.' : 'Write the outline first.');
+      const sid = `session-${String(n).padStart(4, '0')}`;
+      const { data: fresh } = await getJson(cpath(slug, 'index.json'), []);
+      if (fresh.some((e) => e.number === n) || await getFile(spath(slug, sid, 'status.json'))) {
+        throw new Error(`${campName} already has a Session ${n}. Pick another number.`);
+      }
+      const now = new Date().toISOString().replace(/\.\d+Z$/, '+00:00');
+      const by = state.user?.login || null;
+      const st = {
+        id: sid, campaign: slug, number: n, title: title.value.trim() || `Session ${n}`,
+        book: camp.currentBook || null, date: date.value || null,
+        source: mode === 'post' ? 'manual' : 'outline', campaignLocked: true,
+        campaignReason: 'it was added by hand on this page', addedBy: by,
+      };
+      if (mode === 'post') {
+        await putFile(spath(slug, sid, 'synopsis.md'), body + '\n', null, `${slug}: add ${sid} by hand`);
+        Object.assign(st, { stage: 'approved', approvedAt: now, approvedBy: by, words: body.split(/\s+/).length });
+      } else {
+        await putFile(spath(slug, sid, 'outline.md'), body + '\n', null, `${slug}: outline for ${sid}`);
+        Object.assign(st, { stage: 'drafting', processor: 'github' });
+      }
+      Object.assign(st, { updatedAt: now, history: [{ stage: st.stage, at: now, by }] });
+      await putFile(spath(slug, sid, 'status.json'), JSON.stringify(st, null, 2) + '\n', null,
+        mode === 'post' ? `${slug}: ${sid} added by hand` : `${slug}: ${sid} to be written from an outline`);
+      await updateJson(cpath(slug, 'index.json'), (idx) => {
+        const rest = idx.filter((e) => e.id !== sid);
+        rest.push({ id: sid, number: n, title: st.title, book: st.book, date: st.date, stage: st.stage, updatedAt: now,
+          ...(mode === 'post' ? { excerpt: excerptOf(body) } : {}) });
+        rest.sort((a, b) => (b.number || 0) - (a.number || 0));
+        return rest;
+      }, `${slug}: index for ${sid}`, []);
+      toast(mode === 'post' ? `Session ${n} posted.` : 'Sent to Claude. The draft shows up under Needs you in a few minutes.');
+      location.hash = `#/s/${slug}/${sid}`;
+    };
+    const post = h('button', { type: 'button' }, 'Post as session');
+    const write = h('button', { type: 'button', class: 'primary' }, 'Write synopsis from outline');
+    post.onclick = () => busy(post, save('post'));
+    write.onclick = () => busy(write, save('outline'));
+
+    mount(h('div', { class: 'panel' },
+      h('p', { class: 'back small' }, h('a', { href: '#/' }, 'All sessions')),
+      h('h1', {}, `Add a session to ${campName}`),
+      h('p', { class: 'muted' }, 'For a session nobody recorded, or one you\'d rather write up yourself.'),
+      h('div', { class: 'field-row' },
+        h('div', {}, h('label', {}, 'Session number'), number),
+        h('div', {}, h('label', {}, 'Date played'), date),
+        h('div', { class: 'grow' }, h('label', {}, 'Title'), title)),
+      h('label', {}, 'What happened'),
+      h('p', { class: 'hint' }, 'Post as session saves this exactly as written. Write synopsis from outline has Claude turn your notes into a synopsis in the house style, which then waits for review like any other draft.'),
+      text,
+      h('div', { class: 'btns' }, write, post, h('button', { type: 'button', onclick: () => history.back() }, 'Cancel'))));
+    text.focus();
+  }
+
   // ---------- routing ----------
   function fail(e) {
     console.error(e);
@@ -705,7 +783,7 @@
   }
   async function route() {
     const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
-    document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('on', (parts[0] || 'sessions') === a.dataset.nav || (parts[0] === 's' && a.dataset.nav === 'sessions')));
+    document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('on', (parts[0] || 'sessions') === a.dataset.nav || ((parts[0] === 's' || parts[0] === 'add') && a.dataset.nav === 'sessions')));
     if (!auth.token || parts[0] === 'login') { viewLogin(); return; }
     if (!state.campaigns.length) await loadBasics();
     if (parts[0] === 's' && parts[1] && parts[2]) {
@@ -715,6 +793,7 @@
       return viewSession(parts[1], parts[2]);
     }
     if (parts[0] === 'new') return viewNewCampaign();
+    if (parts[0] === 'add') return viewAddSession();
     if (parts[0] === 'cast') return viewCast();
     if (parts[0] === 'glossary') return viewGlossary();
     if (parts[0] === 'style') return viewStyle();

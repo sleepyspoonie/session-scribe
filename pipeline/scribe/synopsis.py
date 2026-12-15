@@ -54,6 +54,31 @@ The reviewer asked for these changes:
 Rewrite the synopsis with those changes, keeping everything else that was right. Follow the same rules as before: house style, nothing unsupported by the transcript, and only the synopsis paragraphs in your reply."""
 
 
+OUTLINE_INSTRUCTIONS = """There's no recording for this session. Instead, someone who was there wrote down what happened:
+
+<outline>
+{outline}
+</outline>
+
+Write the synopsis for this session from that outline, following the style guide and matching the example synopses as closely as you can in structure, tone and humor. Turn the points into flowing paragraphs in the house voice, in the order they happened. You can add the small connecting words a reader needs to follow along, but don't add events, outcomes, dialogue or motives the outline doesn't give. A short outline makes a short synopsis: don't pad it. If the outline is already written as a synopsis, keep its content and bring it into the house style.
+
+Write only the synopsis paragraphs: no "Session" heading, no title, no preamble, nothing after the last paragraph."""
+
+OUTLINE_REDRAFT_INSTRUCTIONS = """Here is the current draft of the synopsis:
+
+<current_draft>
+{draft}
+</current_draft>
+
+The reviewer asked for these changes:
+
+<feedback>
+{feedback}
+</feedback>
+
+Rewrite the synopsis with those changes, keeping everything else that was right. Follow the same rules as before: house style, nothing the outline and the reviewer's changes don't support, and only the synopsis paragraphs in your reply."""
+
+
 def _system(repo: DataRepo, slug: str) -> str:
     camp = repo.campaign(slug)
     style = repo.read_text(f'campaigns/{slug}/style.md')
@@ -187,6 +212,18 @@ class Writer:
             blocks.append({'type': 'text', 'text': SYNOPSIS_INSTRUCTIONS})
         synopsis = self._call(model, system, blocks, max_out)
         return notes, clean(synopsis)
+
+    def write_from_outline(self, repo: DataRepo, slug: str, number: int, outline: str,
+                       feedback: str | None = None, draft: str | None = None) -> str:
+        """One pass: the outline is already the notes, so Claude writes the synopsis straight from it."""
+        settings = repo.settings()
+        model = settings.get('model') or 'claude-sonnet-5-5'
+        max_out = int(settings.get('maxOutputTokens') or 6000)
+        blocks = [{'type': 'text', 'text': _reference_block(repo, slug, number), 'cache_control': {'type': 'ephemeral'}},
+                  {'type': 'text', 'text': OUTLINE_INSTRUCTIONS.format(outline=outline.strip())}]
+        if feedback and draft:
+            blocks.append({'type': 'text', 'text': OUTLINE_REDRAFT_INSTRUCTIONS.format(draft=draft, feedback=feedback)})
+        return clean(self._call(model, _system(repo, slug), blocks, max_out))
 
 
 def clean(text: str) -> str:
