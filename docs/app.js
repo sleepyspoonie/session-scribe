@@ -64,6 +64,17 @@
     const [label, cls] = STAGES[stage] || [stage || 'Unknown', ''];
     return h('span', { class: 'badge ' + cls }, label);
   }
+  // A session's number on a d20 face, like the app icon.
+  function hex(n, stage, big) {
+    const cls = STAGES[stage]?.[1] || '';
+    return h('span', { class: 'hex ' + cls + (big ? ' big' : ''), 'aria-hidden': 'true' }, n === 0 ? '0' : String(n ?? '?'));
+  }
+  function excerptOf(text) {
+    const flat = (text || '').replace(/^[-#>*\s]+/gm, '').replace(/\s+/g, ' ').trim();
+    if (flat.length <= 150) return flat;
+    const cut = flat.slice(0, 150);
+    return cut.slice(0, cut.lastIndexOf(' ')) + '…';
+  }
   function md(text) {
     return DOMPurify.sanitize(marked.parse(text || '', { breaks: false, gfm: true }));
   }
@@ -177,7 +188,8 @@
       return st;
     }, message);
     await updateJson(cpath(slug, 'index.json'), (index) => {
-      const entry = { id: status.id, number: status.number, title: status.title, book: status.book, date: status.date, stage: status.stage, updatedAt: status.updatedAt };
+      const prev = index.find((e) => e.id === status.id) || {};
+      const entry = { ...prev, id: status.id, number: status.number, title: status.title, book: status.book, date: status.date, stage: status.stage, updatedAt: status.updatedAt };
       const rest = index.filter((e) => e.id !== status.id);
       rest.push(entry); rest.sort((a, b) => (b.number || 0) - (a.number || 0));
       return rest;
@@ -220,32 +232,37 @@
     const working = index.filter((e) => BUSY.includes(e.stage));
     const done = index.filter((e) => e.stage === 'approved');
 
-    const row = (e) => h('a', { class: 'row', href: `#/s/${slug}/${e.id}` },
-      h('div', { class: 'grow' },
-        h('div', { class: 'title' }, e.title || e.id),
-        e.date ? h('div', { class: 'meta' }, fmtDate(e.date)) : null),
-      badge(e.stage));
+    const row = (e) => {
+      const custom = e.title && e.title !== `Session ${e.number}` ? e.title : null;
+      const status = e.stage !== 'approved' ? h('span', { class: 'status ' + (STAGES[e.stage]?.[1] || '') }, STAGES[e.stage]?.[0] || e.stage) : null;
+      return h('a', { class: 'row', href: `#/s/${slug}/${e.id}`, 'aria-label': e.title || e.id },
+        hex(e.number, e.stage),
+        h('div', { class: 'grow' },
+          custom ? h('div', { class: 'title' }, custom) : null,
+          e.excerpt ? h('div', { class: 'excerpt' }, e.excerpt) : (!custom ? h('div', { class: 'title' }, e.title || e.id) : null),
+          status || e.date ? h('div', { class: 'meta' }, status, e.date ? h('span', {}, fmtDate(e.date)) : null) : null));
+    };
 
-    const search = h('input', { type: 'text', placeholder: 'Find a session by number or title' });
+    const search = h('input', { type: 'search', placeholder: 'Find a session by number, name or what happened', 'aria-label': 'Find a session' });
     const archive = h('div');
     const drawArchive = () => {
       const q = search.value.trim().toLowerCase();
-      const hits = done.filter((e) => !q || (e.title || '').toLowerCase().includes(q) || String(e.number) === q);
+      const hits = done.filter((e) => !q || (e.title || '').toLowerCase().includes(q) || (e.excerpt || '').toLowerCase().includes(q) || String(e.number) === q);
       const books = [...new Set(hits.map((e) => e.book || ''))];
       archive.replaceChildren(...books.map((book) => h('div', {},
-        book ? h('h3', { class: 'muted', style: 'margin:1rem 0 .4rem' }, book) : null,
+        book ? h('h3', { class: 'book' }, book) : null,
         h('div', { class: 'list' }, hits.filter((e) => (e.book || '') === book).map(row)))));
-      if (!hits.length) archive.replaceChildren(h('p', { class: 'muted' }, 'No matching sessions.'));
+      if (!hits.length) archive.replaceChildren(h('p', { class: 'muted' }, done.length ? 'No sessions match that.' : 'Approved sessions collect here.'));
     };
     search.oninput = drawArchive; drawArchive();
 
     mount(
-      needs.length ? h('div', {}, h('div', { class: 'group-h' }, h('h2', {}, 'Needs you')), h('div', { class: 'list' }, needs.map(row))) : null,
-      working.length ? h('div', {}, h('div', { class: 'group-h' }, h('h2', {}, 'In progress')), h('div', { class: 'list' }, working.map(row))) : null,
+      needs.length ? h('div', { class: 'group' }, h('div', { class: 'group-h' }, h('h2', {}, 'Needs you')), h('div', { class: 'list' }, needs.map(row))) : null,
+      working.length ? h('div', { class: 'group' }, h('div', { class: 'group-h' }, h('h2', {}, 'In progress')), h('div', { class: 'list' }, working.map(row))) : null,
       !needs.length && !working.length ? h('p', { class: 'muted' }, state.campaigns.find((c) => c.slug === slug)?.active === false
         ? 'This campaign is finished, so new recordings won\'t be filed here.'
         : 'Nothing waiting on you. New sessions show up here once Craig finishes recording.') : null,
-      h('div', { class: 'group-h' }, h('h2', {}, 'All sessions'), h('span', { class: 'muted small' }, `${done.length} approved`)),
+      h('div', { class: 'group-h' }, h('h2', {}, 'The chronicle'), h('span', { class: 'muted small' }, `${done.length} sessions`)),
       search, archive);
   }
 
@@ -263,9 +280,13 @@
     const reload = () => viewSession(slug, sid).catch(fail);
 
     const head = h('div', { class: 'session-head' },
-      h('h1', {}, st.title || sid), badge(st.stage),
-      h('span', { class: 'muted small' }, [st.date ? fmtDate(st.date) : null, st.book, st.words ? `${st.words} words` : null,
-        st.durationMinutes ? `${Math.round(st.durationMinutes / 6) / 10} hr recorded` : null].filter(Boolean).join(' · ')));
+      hex(st.number, st.stage, true),
+      h('div', {},
+        h('h1', {}, st.title || sid),
+        h('div', { class: 'meta' },
+          st.stage !== 'approved' ? badge(st.stage) : null,
+          ...[st.date ? fmtDate(st.date) : null, st.book, st.words ? `${st.words} words` : null,
+            st.durationMinutes ? `${Math.round(st.durationMinutes / 6) / 10} hours recorded` : null].filter(Boolean).map((x) => h('span', {}, x)))));
 
     // stage-specific callout and actions
     const callout = h('div');
@@ -347,7 +368,10 @@
           try { synSha = await putFile(spath(slug, sid, 'synopsis.md'), ta.value.replace(/\s*$/, '\n'), synSha, `${slug}: edit ${sid} synopsis`); }
           catch (err) { if (err.status === 409) throw new Error('The synopsis changed since you opened it. Reload the page and edit again.'); throw err; }
           synopsis = ta.value.replace(/\s*$/, '\n');
-          toast(st.stage === 'approved' ? 'Saved. This doesn\'t repost it to Discord.' : 'Saved.');
+          await updateJson(cpath(slug, 'index.json'), (index) => {
+            const entry = index.find((x) => x.id === sid); if (entry) entry.excerpt = excerptOf(synopsis); return index;
+          }, `${slug}: index for ${sid}`, []);
+          toast('Saved.');
           drawSynopsis();
         }) }, 'Save');
         body.replaceChildren(ta, h('div', { class: 'btns' }, save, h('button', { onclick: drawSynopsis }, 'Cancel')));
@@ -439,7 +463,7 @@
         st.moveTo ? `Moving to ${state.campaigns.find((c) => c.slug === st.moveTo)?.name || st.moveTo}…`
           : [`Filed under ${campName}`, st.campaignReason ? ` because ${st.campaignReason}.` : '.', ' Wrong campaign?', pickSel]);
     }
-    mount(h('p', { class: 'small' }, h('a', { href: '#/' }, '← Sessions')), head, where, callout, tabs, body);
+    mount(h('p', { class: 'back small' }, h('a', { href: '#/' }, 'All sessions')), head, where, callout, tabs, body);
     await drawCallout();
     pick(0);
     if (BUSY.includes(st.stage)) {

@@ -19,6 +19,15 @@ log = logging.getLogger(__name__)
 ACTIVE_STAGES = ('recording', 'waiting', 'exporting', 'transcribing', 'drafting', 'redraft', 'error')
 
 
+def excerpt(text: str, limit: int = 150) -> str:
+    """The opening of a synopsis, shown in the web page's session list."""
+    flat = re.sub(r'\s+', ' ', re.sub(r'(?m)^[-#>*\s]+', '', text)).strip()
+    if len(flat) <= limit:
+        return flat
+    cut = flat[:limit]
+    return cut[:cut.rfind(' ')] + '…'
+
+
 def now_iso() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
@@ -224,6 +233,9 @@ class DataRepo:
         index = self.index(slug)
         entry = {k: status.get(k) for k in ('id', 'number', 'title', 'book', 'date', 'stage')}
         entry['updatedAt'] = status.get('updatedAt')
+        synopsis = self.read_text(f"{self.session_dir(slug, status['id'])}/synopsis.md")
+        if synopsis:
+            entry['excerpt'] = excerpt(synopsis)
         index = [e for e in index if e['id'] != status['id']] + [entry]
         index.sort(key=lambda e: e.get('number') or 0, reverse=True)
         self.write_json(f'campaigns/{slug}/index.json', index)
