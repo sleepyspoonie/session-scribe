@@ -38,9 +38,16 @@ class DataRepo:
         self.url = url
 
     # ---------- git ----------
+    # Commits are signed as Session Scribe whatever the laptop's own git settings say. A data repo
+    # cloned by hand (setup guide, Step 1) has no name or email set, and git refuses to commit.
+    IDENTITY = ('-c', 'user.name=Session Scribe', '-c', 'user.email=session-scribe@users.noreply.github.com')
+
     def git(self, *args: str, check: bool = True) -> subprocess.CompletedProcess:
-        return subprocess.run(['git', *args], cwd=self.path, capture_output=True, text=True,
-                              encoding='utf-8', check=check)
+        result = subprocess.run(['git', *self.IDENTITY, *args], cwd=self.path, capture_output=True,
+                                text=True, encoding='utf-8')
+        if check and result.returncode != 0:
+            raise RuntimeError(f'git {args[0]} failed: {(result.stderr or result.stdout).strip()[:500]}')
+        return result
 
     def ensure_cloned(self) -> None:
         if (self.path / '.git').exists():
@@ -48,8 +55,6 @@ class DataRepo:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         log.info('Cloning data repo into %s', self.path)
         subprocess.run(['git', 'clone', self.url, str(self.path)], check=True, capture_output=True, text=True)
-        self.git('config', 'user.name', 'Session Scribe')
-        self.git('config', 'user.email', 'session-scribe@users.noreply.github.com')
 
     def _reset_to_remote(self) -> None:
         self.git('rebase', '--abort', check=False)
