@@ -46,26 +46,21 @@ To sign in there you need a token. GitHub → your picture → Settings → Deve
 
 Paste it on the sign-in screen. Your reviewer does the same with their own GitHub account, after you add them to the data repo (Settings → Collaborators).
 
-### 3. Keys and Discord webhooks
+### 3. Keys and Discord messages
 
-Get a Groq key at [console.groq.com](https://console.groq.com) → API Keys (free, no card) and your Claude key at [console.anthropic.com](https://console.anthropic.com).
+Nothing is ever posted in your Discord channels. Reviewers get a **direct message from the recorder bot** when a draft is ready or something breaks, with a link to the web page.
 
-Make two webhooks in Discord (channel settings → Integrations → Webhooks → New Webhook → Copy Webhook URL):
-
-- one in a **private review channel**, for "draft ready" pings and error alerts
-- one in the **players' channel**, where approved synopses get posted
-
-In the **session-scribe-data** repo: Settings → Secrets and variables → Actions → New repository secret:
+Get a Groq key at [console.groq.com](https://console.groq.com) → API Keys (free, no card) and your Claude key at [console.anthropic.com](https://console.anthropic.com). In the **session-scribe-data** repo: Settings → Secrets and variables → Actions → New repository secret:
 
 | Name | Value |
 |---|---|
 | `ANTHROPIC_API_KEY` | your Claude key |
 | `TRANSCRIBE_API_KEY` | your Groq key |
-| `REVIEW_WEBHOOK_URL` | the review channel's webhook |
-| `PLAYERS_WEBHOOK_URL` | the players' channel webhook |
-| `PLAYERS_WEBHOOK_URL_ES2`, `PLAYERS_WEBHOOK_URL_OOTA` | optional: a separate players' channel per campaign, if they don't share one |
+| `DISCORD_BOT_TOKEN` | the recorder bot's token: the same one as `BOT_TOKEN` in Craig's `docker.env` (step 5). If you reset the token, update it in both places. |
 
-Then on the web page, under **Style & settings → Reviewers to ping**, add the Discord user IDs of whoever reviews. (Discord → Settings → Advanced → turn on Developer Mode, then right-click a person → Copy User ID.)
+Then on the web page, under **Style & settings → Reviewers**, add each reviewer's Discord user ID (Discord → Settings → Advanced → turn on Developer Mode, then right-click a person → Copy User ID). Reviewers need to be in a server with the bot and allow direct messages from that server's members, which is Discord's default.
+
+Optional: if you ever want approved synopses posted somewhere automatically, make a webhook in that channel and add it as `PLAYERS_WEBHOOK_URL` (or `PLAYERS_WEBHOOK_URL_ES2`, `PLAYERS_WEBHOOK_URL_OOTA` per campaign). Without it, approved synopses just stay on the web page.
 
 ### 4. Install the tools on your laptop
 
@@ -176,10 +171,10 @@ After the first recorded session, everyone Craig heard shows up on the **Cast** 
 2. The call ends. After 20 quiet minutes (in case Craig dropped and rejoined), the script exports each person's audio, cuts the silence, and uploads it to the private data repo. That takes a few minutes, and then the laptop is done.
 3. The **Process sessions** Action picks it up and sends the audio to Groq. On the free tier Groq handles about two hours of audio per hour, so the Action does what it can, saves its progress, and carries on at the next hourly run (hourly over the weekend; once each weekday morning otherwise). A 7-hour weekend session usually finishes in 4–5 hours, and the audio is deleted from GitHub once it's done.
 4. Claude reads the transcript alongside your style guide, campaign background, glossary, a few hand-picked example synopses, and the last three sessions. It takes notes first, then writes the synopsis.
-5. The reviewer gets pinged in the review channel. On the web page they can read the draft, see what Claude wasn't sure about, edit it, or **Ask for changes** in plain words ("Taber opens the door, not Belasco") for Claude to redraft.
-6. **Approve and post** sends it to the players' channel. It's also added to "recent sessions," so the next synopsis has continuity.
+5. The reviewer gets a direct message from the bot. On the web page they can read the draft, see what Claude wasn't sure about, edit it, or **Ask for changes** in plain words ("Taber opens the door, not Belasco") for Claude to redraft.
+6. **Approve** marks it done (and posts it to a players' channel, if you've set one up). It's also added to "recent sessions," so the next synopsis has continuity.
 
-If anything fails three times, the session shows **Needs attention** with the error and a **Try again** button, and the review channel gets pinged.
+If anything fails three times, the session shows **Needs attention** with the error and a **Try again** button, and the reviewers get a direct message.
 
 Recordings under 30 minutes are ignored, so a quick voice chat doesn't become a session. You can change that on the settings page.
 

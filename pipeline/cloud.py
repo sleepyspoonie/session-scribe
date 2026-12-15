@@ -8,7 +8,7 @@ Try again on the web page, and once an hour to pick up where the last run stoppe
   carries on. Waiting inside a run would burn GitHub minutes for nothing.
 - Settles the campaign from the names in the transcript, if nothing else did.
 - Writes the draft, redrafts, moves sessions between campaigns, retries failures.
-- Pings the review channel when a draft is ready or something breaks.
+- Direct-messages the reviewers when a draft is ready or something breaks.
 
 Needs these environment variables (set by the workflow from the repo's secrets):
 ANTHROPIC_API_KEY, TRANSCRIBE_API_KEY, GITHUB_TOKEN, GITHUB_REPOSITORY, and optionally

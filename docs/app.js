@@ -275,10 +275,10 @@
         const notes = await lazy('notes.md');
         const unsure = (notes.split(/^##\s*Unsure\s*$/m)[1] || '').split(/^##\s/m)[0].trim();
         const approve = h('button', { class: 'primary', onclick: (e) => busy(e.target, async () => {
-          if (!confirm('Approve this synopsis and post it to the players\' Discord channel?')) return;
+          if (!confirm('Approve this synopsis? If you\'ve set up a players\' channel, it posts there too.')) return;
           await setStatus(slug, sid, { stage: 'approved', approvedAt: new Date().toISOString(), approvedBy: state.user?.login || null }, `${slug}: approve ${sid}`);
-          toast('Approved. It will post to Discord in a minute or two.'); reload();
-        }) }, 'Approve and post');
+          toast('Approved.'); reload();
+        }) }, 'Approve');
         const changes = h('button', { onclick: () => { feedbackBox.hidden = !feedbackBox.hidden; feedbackBox.querySelector('textarea').focus(); } }, 'Ask for changes');
         const fb = h('textarea', { placeholder: 'What should change? e.g. "Taber is the one who opens the door, not Belasco. Shorter combat section."' });
         const feedbackBox = h('div', { hidden: true },
@@ -596,12 +596,12 @@
         h('div', { class: 'btns' }, campSave)),
       h('h2', {}, 'Everything else'),
       h('div', { class: 'panel' },
-        h('label', {}, 'Reviewers to ping'), h('p', { class: 'hint' }, 'Discord user IDs, separated by commas. They get an @mention when a draft is ready or something breaks.'), reviewers,
+        h('label', {}, 'Reviewers'), h('p', { class: 'hint' }, 'Discord user IDs, separated by commas. Each gets a direct message from the recorder bot when a draft is ready or something breaks. In Discord, turn on Developer Mode, then right-click a person → Copy User ID.'), reviewers,
         h('label', {}, 'Claude model'), h('p', { class: 'hint' }, 'Sonnet is the default. Opus writes a little better and costs more.'), model,
         h('label', {}, 'Default campaign'), h('p', { class: 'hint' }, 'Where a recording goes when who was there and the play day don\'t settle it. You can always move a session from its page.'), def,
         h('label', {}, 'Shortest recording that counts as a session (minutes)'), minMin,
         h('label', {}, 'Minutes to wait after a recording ends'), h('p', { class: 'hint' }, 'In case Craig drops and rejoins mid-session.'), settle,
-        h('label', {}, 'Link to this page'), h('p', { class: 'hint' }, 'Used in the Discord pings.'), uiUrl,
+        h('label', {}, 'Link to this page'), h('p', { class: 'hint' }, 'Used in the direct messages.'), uiUrl,
         h('div', { class: 'btns' }, setSave)),
       h('h2', {}, 'This browser'),
       h('div', { class: 'panel' }, h('p', { class: 'muted', style: 'margin-top:0' }, `Signed in to ${auth.owner}/${auth.repo}${state.user ? ' as ' + state.user.login : ''}.`),
