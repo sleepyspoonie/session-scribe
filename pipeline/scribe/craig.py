@@ -50,7 +50,16 @@ class Craig:
         r = self._get(f'/api/v1/recordings/{rid}', params={'key': key})
         if r.status_code != 200:
             raise CraigUnavailable(f'Craig said {r.status_code}: {r.text[:200]}')
-        return r.json()
+        data = r.json()
+        if data.get('duration') is None and not data.get('live'):
+            # This endpoint only includes the length once Craig has worked it out and cached it,
+            # which it doesn't do by itself. Ask for it directly, so a recording isn't mistaken
+            # for 0 minutes long.
+            d = self._get(f'/api/v1/recordings/{rid}/duration', params={'key': key})
+            if d.status_code != 200 or d.json().get('duration') is None:
+                raise CraigUnavailable(f'Craig could not say how long {rid} is ({d.status_code}: {d.text[:200]})')
+            data['duration'] = d.json()['duration']
+        return data
 
     def table_notes(self, rid: str, key: str) -> str:
         """Anything noted with Craig's /note command, one per line with its timestamp."""
