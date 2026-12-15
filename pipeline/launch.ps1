@@ -1,7 +1,8 @@
 # Session Scribe launcher: starts whatever isn't running yet, in order.
 #   1. Docker Desktop (and waits for its engine)
 #   2. Craig (docker compose up -d in CRAIG_DIR)
-#   3. The Session Scribe script (start-scribe.bat), unless it's already running
+#   3. The Session Scribe script, unless it's already running. It runs with no window, behind
+#      the Session Scribe icon in the tray (tray.ps1).
 # Safe to run any time; things that are already running are left alone.
 # -AtLogin: used by the startup shortcut. Closes on its own when done, without pausing.
 param([switch]$AtLogin)
@@ -84,18 +85,39 @@ function Scribe-Running {
 
 if (Scribe-Running) { Done-Ok 'Everything is running. The script was already on.' }
 
-$firstRun = -not (Test-Path (Join-Path $here '.venv'))
-if ($firstRun) { Say 'Starting the script. The first time, it sets up Python, which takes a few minutes...' }
-else { Say 'Starting the script...' }
-Start-Process -FilePath (Join-Path $here 'start-scribe.bat') -WorkingDirectory $here -WindowStyle Minimized
+# The script runs with no window, behind the Session Scribe icon in the tray (tray.ps1).
+# Set up its Python environment first, here where you can see it; that takes a few minutes once.
+if (-not (Test-Path (Join-Path $here '.venv\Scripts\python.exe'))) {
+    $firstRun = $true
+    Say 'Setting up Python for the script. This only happens once and takes a few minutes...'
+    Push-Location $here
+    & py -3 -m venv .venv 2>$null
+    if ($LASTEXITCODE -ne 0) { & python -m venv .venv }
+    & .venv\Scripts\python.exe -m pip install --quiet --upgrade pip
+    & .venv\Scripts\python.exe -m pip install --quiet -r requirements.txt
+    $code = $LASTEXITCODE
+    Pop-Location
+    if ($code -ne 0) { Fail "Couldn't set up Python (see the messages above). Is Python installed? (setup guide, Step 4)" }
+} else { $firstRun = $false }
 
-$limit = if ($firstRun) { 600 } else { 45 }
+$trayRunning = $false
+try { [System.Threading.Mutex]::OpenExisting('Local\SessionScribeTray').Dispose(); $trayRunning = $true } catch { }
+if ($trayRunning) {
+    Done-Ok 'Everything is running. The Session Scribe icon in the tray restarts the script by itself if it stopped.'
+}
+
+Say 'Starting the script...'
+$ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+Start-Process $ps -WindowStyle Hidden -WorkingDirectory $here `
+    -ArgumentList '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$(Join-Path $here 'tray.ps1')`""
+
+$limit = if ($firstRun) { 120 } else { 45 }
 $waited = 0
 while (-not (Scribe-Running)) {
     if ($waited -ge $limit) {
-        Fail "The script didn't start. Open the minimized Session Scribe window on the taskbar to see why, or check $workDir\scribe.log."
+        Fail "The script didn't start. Check $workDir\scribe.log to see why, or run start-scribe.bat in $here to watch it start."
     }
     Start-Sleep -Seconds 3
     $waited += 3
 }
-Done-Ok 'Everything is running. You can close this window.'
+Done-Ok 'Everything is running. Session Scribe is in the tray by the clock. You can close this window.'

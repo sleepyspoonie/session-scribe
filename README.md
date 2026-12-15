@@ -148,7 +148,14 @@ In `C:\Users\2shay\session-scribe\pipeline`, double-click **`make-shortcuts.bat`
 
 Clicking it starts whatever isn't already running, in order: Docker Desktop (it waits for the engine), Craig, then the script. Anything already running is left alone, so it's safe to click any time something seems off. At login the same launcher runs minimized and closes itself when everything is up.
 
-The first time the script starts, it sets up its own Python environment and clones the data repo, which takes a few minutes. It runs in a minimized **Session Scribe** window on the taskbar. Leave that window open: closing it stops the script.
+The first time the script starts, it sets up its own Python environment and clones the data repo, which takes a few minutes. After that it runs with no window, as the **Session Scribe** icon in the tray by the clock. If you don't see it, click the **^** arrow there; you can drag the icon out next to the clock to keep it in view. Right-click the icon for:
+
+- **Show log**: a live view of what the script is doing. Double-clicking the icon does the same. Closing the log window doesn't stop anything.
+- **Open web page**.
+- **Restart script**.
+- **Quit Session Scribe**: stops the script until you click the shortcut again.
+
+If the script stops on its own, the icon pops up a notice and restarts it a minute later. To watch the script in a normal window instead, for troubleshooting, quit it from the tray and double-click `start-scribe.bat`.
 
 The script's settings are in `pipeline\.env`, which the launcher makes from `.env.example` if it doesn't exist. The keys live in the data repo's secrets (Step 3), so you only need to edit it if your folders differ from the layout above. Only one copy of the script runs at a time; a second one exits right away.
 
