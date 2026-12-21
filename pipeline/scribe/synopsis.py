@@ -37,6 +37,8 @@ SYNOPSIS_INSTRUCTIONS = """Now write the synopsis for this session, following th
 
 Base it on the transcript and your notes above. Don't add events, motives or dialogue that aren't supported by them. Where something is unclear, write around it.
 
+Keep to the style guide's length however long the session was: a few paragraphs, about 250–500 words, never more than 600. Your notes cover everything; the synopsis keeps only what matters for the story and cuts the rest.
+
 Write only the synopsis paragraphs: no "Session" heading, no title, no preamble, nothing after the last paragraph."""
 
 REDRAFT_INSTRUCTIONS = """Here is the current draft of the synopsis:
