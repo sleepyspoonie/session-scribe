@@ -41,6 +41,16 @@ Keep to the style guide's length however long the session was: a few paragraphs,
 
 Write only the synopsis paragraphs: no "Session" heading, no title, no preamble, nothing after the last paragraph."""
 
+MAX_WORDS = 550
+
+TRIM_INSTRUCTIONS = """Here is a draft of the synopsis:
+
+<draft>
+{draft}
+</draft>
+
+It's {words} words, which is too long. Rewrite it at about 400 words, in a few paragraphs. Keep the main events, decisions, revelations and the character moments that change something, in the same order and house style; cut or compress everything else. Write only the synopsis paragraphs."""
+
 REDRAFT_INSTRUCTIONS = """Here is the current draft of the synopsis:
 
 <current_draft>
@@ -212,8 +222,14 @@ class Writer:
             blocks.append({'type': 'text', 'text': REDRAFT_INSTRUCTIONS.format(draft=draft, feedback=feedback)})
         else:
             blocks.append({'type': 'text', 'text': SYNOPSIS_INSTRUCTIONS})
-        synopsis = self._call(model, system, blocks, max_out)
-        return notes, clean(synopsis)
+        synopsis = clean(self._call(model, system, blocks, max_out))
+        if len(synopsis.split()) > MAX_WORDS:
+            # Long sessions pull the draft long however firmly the instructions say otherwise.
+            log.info('Draft is %d words; asking for a shorter one', len(synopsis.split()))
+            blocks.append({'type': 'text', 'text': TRIM_INSTRUCTIONS.format(
+                draft=synopsis, words=len(synopsis.split()))})
+            synopsis = clean(self._call(model, system, blocks, max_out))
+        return notes, synopsis
 
     def write_from_outline(self, repo: DataRepo, slug: str, number: int, outline: str,
                        feedback: str | None = None, draft: str | None = None) -> str:
