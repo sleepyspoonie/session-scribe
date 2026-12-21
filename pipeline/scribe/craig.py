@@ -31,7 +31,10 @@ class Craig:
     def users(self, rid: str) -> list[dict]:
         raw = (self.rec_dir / f'{rid}.ogg.users').read_text(encoding='utf-8')
         records = json.loads('{' + raw + '}')
-        users = [dict(u, track=int(t)) for t, u in records.items() if int(t) != 0]
+        # Craig stores each avatar as an inline image of a few hundred KB; it's never used here, and
+        # copied onto every transcript line it made a 100-minute session's transcript 660 MB.
+        users = [dict({k: v for k, v in u.items() if k != 'avatar'}, track=int(t))
+                 for t, u in records.items() if int(t) != 0]
         return [u for u in users if not u.get('bot')]
 
     def last_write(self, rid: str) -> float:

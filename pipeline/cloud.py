@@ -162,11 +162,13 @@ class Cloud:
 
         segments = []
         for track in manifest['tracks']:
+            # Older uploads carry each speaker's avatar image; keep it off every transcript line.
+            user = {k: v for k, v in track['user'].items() if k != 'avatar'}
             for chunk in track['chunks']:
                 for s in done.get(chunk['asset'], []):
                     segments.append({'t': round(s['start'] + track['offset'], 2),
                                      'end': round(s['end'] + track['offset'], 2),
-                                     'user': track['user'], 'text': s['text']})
+                                     'user': user, 'text': s['text']})
 
         def finish():
             self.repo.file(f'{sdir}/transcribe_progress.json').unlink(missing_ok=True)
