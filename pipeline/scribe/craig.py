@@ -42,6 +42,24 @@ class Craig:
         data = self.rec_dir / f'{rid}.ogg.data'
         return data.stat().st_mtime if data.exists() else (self.rec_dir / f'{rid}.ogg.info').stat().st_mtime
 
+    def drop_reason(self, rid: str) -> str | None:
+        """If Craig stopped this recording because something went wrong (lost connection, failed
+        reconnect) rather than because everyone left, the log line that says so."""
+        log_file = self.rec_dir / f'{rid}.ogg.log'
+        if not log_file.exists():
+            return None
+        with open(log_file, 'rb') as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 8000))
+            tail = f.read().decode('utf-8', 'replace').splitlines()[-12:]
+        if any('Autorecord stopped' in line or 'stopped the recording' in line.lower() for line in tail):
+            return None
+        for line in reversed(tail):
+            if any(k in line.lower() for k in ('error:', 'voice ws close', 'reconnect', 'timeout reached',
+                                               'size limit', 'encryption')):
+                return line.split('>: ', 1)[-1].strip()[:200]
+        return None
+
     def _get(self, path: str, **kw) -> requests.Response:
         try:
             return requests.get(f'{self.url}{path}', timeout=60, **kw)

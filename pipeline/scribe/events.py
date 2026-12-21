@@ -46,3 +46,26 @@ def event_for_recording(token: str, guild_id: str, channel_id: str, started: dat
         return {'name': best.get('name') or '', 'description': best.get('description') or '',
                 'start': best['scheduled_start_time']}
     return None
+
+
+def send_dms(token: str, user_ids: list[str], content: str) -> bool:
+    """Direct-message each user from the bot. True if at least one message went through (or there
+    was nobody to tell), False if Discord couldn't be reached, so the caller can try again."""
+    if not token or not user_ids:
+        log.info('No bot token or no reviewers; skipping direct messages')
+        return True
+    headers = {'Authorization': f'Bot {token}', 'User-Agent': 'DiscordBot (https://github.com, 1.0) session-scribe'}
+    sent = False
+    for uid in user_ids:
+        try:
+            ch = requests.post('https://discord.com/api/v10/users/@me/channels', headers=headers,
+                               json={'recipient_id': uid}, timeout=20)
+            ch.raise_for_status()
+            r = requests.post(f"https://discord.com/api/v10/channels/{ch.json()['id']}/messages",
+                              headers=headers, json={'content': content, 'allowed_mentions': {'parse': []}},
+                              timeout=20)
+            r.raise_for_status()
+            sent = True
+        except requests.RequestException as e:
+            log.warning('Could not message %s: %s', uid, e)
+    return sent

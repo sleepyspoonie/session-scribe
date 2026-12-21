@@ -23,7 +23,7 @@ from pathlib import Path
 from . import audio, shared
 from .config import load
 from .craig import Craig, CraigUnavailable, track_number
-from .events import bot_token_from_craig, event_for_recording
+from .events import bot_token_from_craig, event_for_recording, send_dms
 from .datarepo import DataRepo
 from .github import Releases, repo_from_url, token_from_git
 from .shared import CLOUD_STAGES, UNSETTLED
@@ -202,6 +202,31 @@ class Scribe:
         except Exception as e:
             shared.fail(self.repo, slug, sid, stage, e)
 
+    def alert_if_dropped(self, slug: str, st: dict, recs: list[str]) -> None:
+        """Craig doesn't come back by itself after losing its connection mid-call; it only rejoins
+        when someone joins the channel. DM the reviewers right away so someone can do that.
+        Keeps trying each round for half an hour, since the internet may still be down."""
+        rid = recs[-1]
+        mem = self.state.get(rid) or {}
+        if mem.get('dropAlert') in ('sent', 'none'):
+            return
+        reason = self.craig.drop_reason(rid)
+        if not reason:
+            self.state.set(rid, dict(mem, dropAlert='none'))
+            return
+        ended = self.craig.last_write(rid)
+        if time.time() - ended > 30 * 60:
+            self.state.set(rid, dict(mem, dropAlert='none'))
+            return
+        reviewers = [str(x) for x in self.repo.settings().get('reviewerDiscordIds', [])]
+        at = datetime.fromtimestamp(ended).strftime('%I:%M %p').lstrip('0')
+        text = (f'**Craig stopped recording at {at}** because it lost its connection to Discord ({reason}).\n'
+                'If you\'re still playing, have someone leave the voice channel and rejoin it, and Craig '
+                'will start a new recording. If that happens within the hour, it\'s added to the same session.')
+        if send_dms(self.bot_token, reviewers, text):
+            log.warning('%s/%s: Craig dropped out (%s); told the reviewers', slug, st['id'], reason)
+            self.state.set(rid, dict(mem, dropAlert='sent'))
+
     def check_finished(self, slug: str, st: dict) -> None:
         sid = st['id']
         settings = self.repo.settings()
@@ -217,8 +242,12 @@ class Scribe:
             if st['stage'] != 'recording':
                 self.repo.update_status(slug, sid, f'{slug}: {sid} recording again', {'stage': 'recording'})
             return
+        self.alert_if_dropped(slug, st, recs)
         quiet_for = time.time() - max(self.craig.last_write(r) for r in recs)
-        if quiet_for < float(settings.get('settleMinutes', 20)) * 60:
+        settle = float(settings.get('settleMinutes', 20))
+        if any((self.state.get(r) or {}).get('dropAlert') == 'sent' for r in recs):
+            settle = max(settle, 60)  # Craig dropped out mid-call: give people time to bring it back
+        if quiet_for < settle * 60:
             if st['stage'] != 'waiting':
                 self.repo.update_status(slug, sid, f'{slug}: {sid} recording ended', {'stage': 'waiting'})
             return
