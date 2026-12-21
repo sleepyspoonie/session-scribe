@@ -22,7 +22,7 @@ from pathlib import Path
 
 from . import audio, shared
 from .config import load
-from .craig import Craig, CraigUnavailable, track_number
+from .craig import Craig, CraigUnavailable, channel_id, guild_id, track_number
 from .events import bot_token_from_craig, event_for_recording, send_dms
 from .datarepo import DataRepo
 from .github import Releases, repo_from_url, token_from_git
@@ -113,7 +113,7 @@ class Scribe:
                 continue
             info = self.craig.info(rid)
             started = _parse_time(info['startTime'])
-            joined = self._session_to_join(started, str(info.get('channel')))
+            joined = self._session_to_join(started, channel_id(info))
             if joined:
                 slug, sid = joined
                 self.repo.update_status(slug, sid, f'{slug}: {sid} gets recording {rid}',
@@ -121,7 +121,7 @@ class Scribe:
                                          'stage': 'recording'})
             else:
                 # Look up the Discord event now, while it's still listed (finished events disappear).
-                event = event_for_recording(self.bot_token, str(info.get('guild')), str(info.get('channel')), started)
+                event = event_for_recording(self.bot_token, guild_id(info), channel_id(info), started)
                 slug, reason, settled = self._pick(rid, event=event)
                 local_date = started.astimezone().strftime('%Y-%m-%d')
                 sid = self.repo.create_session(slug, rid, local_date, reason if settled else UNSETTLED,
@@ -140,7 +140,7 @@ class Scribe:
                 notes.append(self.craig.table_notes(r, self.craig.info(r)['key']))
             except CraigUnavailable:
                 pass
-        return self.repo.pick_campaign(str(first.get('channel')), users, weekday, '\n'.join(notes), event)
+        return self.repo.pick_campaign(channel_id(first), users, weekday, '\n'.join(notes), event)
 
     def _session_to_join(self, started: datetime, channel: str) -> tuple[str, str] | None:
         """A recording in the same voice channel that starts soon after the last one ended (Craig
@@ -153,7 +153,7 @@ class Scribe:
                     continue
                 st = self.repo.status(slug, entry['id'])
                 recs = [r for r in st.get('recordings', []) if (self.craig.rec_dir / f'{r}.ogg.info').exists()]
-                if not any(str(self.craig.info(r).get('channel')) == channel for r in recs):
+                if not any(channel_id(self.craig.info(r)) == channel for r in recs):
                     continue
                 last = max((self.craig.last_write(r) for r in recs), default=0)
                 if started.timestamp() - last <= gap_h * 3600:

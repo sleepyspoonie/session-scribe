@@ -15,6 +15,15 @@ class CraigUnavailable(Exception):
     pass
 
 
+# In Craig's .info file, "guild" and "channel" are display names; the IDs are under *Extra.
+def guild_id(info: dict) -> str:
+    return str((info.get('guildExtra') or {}).get('id') or '')
+
+
+def channel_id(info: dict) -> str:
+    return str((info.get('channelExtra') or {}).get('id') or info.get('channel') or '')
+
+
 class Craig:
     def __init__(self, craig_dir: Path, url: str):
         self.rec_dir = craig_dir / 'craig-data' / 'rec'
